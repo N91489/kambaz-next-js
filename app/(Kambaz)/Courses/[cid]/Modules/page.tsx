@@ -1,15 +1,24 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams } from "next/navigation";
-import "bootstrap-icons/font/bootstrap-icons.css";
 import { useSelector, useDispatch } from "react-redux";
-import { addModule, deleteModule, updateModule, editModule } from "./reducer";
+import { setModules, updateModule, editModule } from "./reducer";
 import ModulesControls from "./ModulesControls";
 import ModuleControlButtons from "./ModuleControlButtons";
-import { Module as DatabaseModule, Lesson } from "../../../Database/types";
+import * as coursesClient from "../../client";
 
-// Extend the Module type to include editing
-interface Module extends DatabaseModule {
+interface Lesson {
+  _id: string;
+  name: string;
+  description: string;
+  module: string;
+}
+
+interface Module {
+  _id: string;
+  name: string;
+  course: string;
+  lessons?: Lesson[];
   editing?: boolean;
 }
 
@@ -25,28 +34,58 @@ export default function Modules() {
   const { modules } = useSelector((state: RootState) => state.modulesReducer);
   const dispatch = useDispatch();
 
+  const fetchModules = useCallback(async () => {
+    const fetchedModules = await coursesClient.findModulesForCourse(
+      cid as string
+    );
+    dispatch(setModules(fetchedModules));
+  }, [cid, dispatch]);
+
+  const onCreateModuleForCourse = async () => {
+    if (!cid) return;
+    const newModule = { name: moduleName, course: cid as string };
+    const createdModule = await coursesClient.createModuleForCourse(
+      cid as string,
+      newModule
+    );
+    dispatch(setModules([...modules, createdModule]));
+    setModuleName("");
+  };
+
+  const onRemoveModule = async (moduleId: string) => {
+    await coursesClient.deleteModule(moduleId);
+    dispatch(setModules(modules.filter((m: Module) => m._id !== moduleId)));
+  };
+
+  const onUpdateModule = async (updatedModule: Module) => {
+    await coursesClient.updateModule(updatedModule);
+    const newModules = modules.map((m: Module) =>
+      m._id === updatedModule._id ? updatedModule : m
+    );
+    dispatch(setModules(newModules));
+  };
+
+  useEffect(() => {
+    fetchModules();
+  }, [fetchModules]);
+
   return (
     <div style={{ padding: "20px" }}>
       <ModulesControls
         moduleName={moduleName}
         setModuleName={setModuleName}
-        addModule={() => {
-          dispatch(addModule({ name: moduleName, course: cid as string }));
-          setModuleName("");
-        }}
+        addModule={onCreateModuleForCourse}
       />
 
-      {/* Data-Driven Modules List */}
       <ul id="wd-modules" style={{ listStyle: "none", padding: 0 }}>
         {modules
-          .filter((module: Module) => module.course === cid)
-          .map((module: Module) => (
+          .filter((m: Module) => m.course === cid)
+          .map((moduleItem: Module) => (
             <li
-              key={module._id}
+              key={moduleItem._id}
               className="wd-module"
               style={{ marginBottom: "10px" }}
             >
-              {/* Module Header */}
               <div
                 className="wd-title"
                 style={{
@@ -62,11 +101,11 @@ export default function Modules() {
                     className="bi bi-grip-vertical"
                     style={{ marginRight: "10px" }}
                   ></i>
-                  {!module.editing && <strong>{module.name}</strong>}
-                  {module.editing && (
+                  {!moduleItem.editing && <strong>{moduleItem.name}</strong>}
+                  {moduleItem.editing && (
                     <input
                       type="text"
-                      defaultValue={module.name}
+                      value={moduleItem.name}
                       style={{
                         display: "inline-block",
                         width: "50%",
@@ -76,33 +115,30 @@ export default function Modules() {
                       }}
                       onChange={(e) =>
                         dispatch(
-                          updateModule({ ...module, name: e.target.value })
+                          updateModule({ ...moduleItem, name: e.target.value })
                         )
                       }
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
-                          dispatch(updateModule({ ...module, editing: false }));
+                          onUpdateModule({ ...moduleItem, editing: false });
                         }
                       }}
                     />
                   )}
                 </div>
                 <ModuleControlButtons
-                  moduleId={module._id}
-                  deleteModule={(moduleId) => {
-                    dispatch(deleteModule(moduleId));
-                  }}
+                  moduleId={moduleItem._id}
+                  deleteModule={(moduleId) => onRemoveModule(moduleId)}
                   editModule={(moduleId) => dispatch(editModule(moduleId))}
                 />
               </div>
 
-              {/* Lessons List */}
-              {module.lessons && module.lessons.length > 0 && (
+              {moduleItem.lessons && moduleItem.lessons.length > 0 && (
                 <ul
                   className="wd-lessons"
                   style={{ listStyle: "none", padding: 0 }}
                 >
-                  {module.lessons.map((lesson: Lesson, index: number) => (
+                  {moduleItem.lessons.map((lesson: Lesson, index: number) => (
                     <li
                       key={lesson._id}
                       className="wd-lesson"

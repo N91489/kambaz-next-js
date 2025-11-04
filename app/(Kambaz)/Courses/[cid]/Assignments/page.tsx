@@ -1,9 +1,10 @@
 "use client";
-import Link from "next/link";
+import { useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
-import "bootstrap-icons/font/bootstrap-icons.css";
-import { useSelector, useDispatch } from "react-redux";
-import { deleteAssignment } from "./reducer";
+import Link from "next/link";
+import { useDispatch, useSelector } from "react-redux";
+import { setAssignments } from "./reducer";
+import * as coursesClient from "../../client";
 
 interface Assignment {
   _id: string;
@@ -32,9 +33,19 @@ export default function Assignments() {
     (state: RootState) => state.assignmentsReducer
   );
 
-  const filteredAssignments = assignments.filter(
-    (assignment: Assignment) => assignment.course === cid
-  );
+  const fetchAssignments = useCallback(async () => {
+    const assignments = await coursesClient.findAssignmentsForCourse(cid);
+    dispatch(setAssignments(assignments));
+  }, [cid, dispatch]);
+
+  const removeAssignment = async (assignmentId: string) => {
+    await coursesClient.deleteAssignment(assignmentId);
+    dispatch(
+      setAssignments(
+        assignments.filter((a: Assignment) => a._id !== assignmentId)
+      )
+    );
+  };
 
   const handleAddAssignment = () => {
     router.push(`/Courses/${cid}/Assignments/new`);
@@ -47,9 +58,17 @@ export default function Assignments() {
     if (
       window.confirm(`Are you sure you want to delete "${assignmentTitle}"?`)
     ) {
-      dispatch(deleteAssignment(assignmentId));
+      removeAssignment(assignmentId);
     }
   };
+
+  useEffect(() => {
+    fetchAssignments();
+  }, [fetchAssignments]);
+
+  const filteredAssignments = assignments.filter(
+    (assignment: Assignment) => assignment.course === cid
+  );
 
   return (
     <div id="wd-assignments" style={{ padding: "20px" }}>
@@ -83,7 +102,6 @@ export default function Assignments() {
             }}
           />
         </div>
-
         <div style={{ display: "flex", gap: "10px" }}>
           <button
             id="wd-add-assignment-group"
@@ -207,11 +225,7 @@ export default function Assignments() {
               >
                 <i
                   className="bi bi-trash"
-                  style={{
-                    cursor: "pointer",
-                    color: "red",
-                    fontSize: "18px",
-                  }}
+                  style={{ cursor: "pointer", color: "red", fontSize: "18px" }}
                   onClick={() =>
                     handleDeleteAssignment(assignment._id, assignment.title)
                   }

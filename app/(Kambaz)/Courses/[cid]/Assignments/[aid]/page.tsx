@@ -1,9 +1,8 @@
 "use client";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { useState, useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
-import { addAssignment, updateAssignment } from "../reducer";
+import { useState, useEffect, useCallback } from "react";
+import * as coursesClient from "../../../client";
 
 interface Assignment {
   _id: string;
@@ -16,22 +15,11 @@ interface Assignment {
   availableUntilDate: string;
 }
 
-interface RootState {
-  assignmentsReducer: {
-    assignments: Assignment[];
-  };
-}
-
 export default function AssignmentEditor() {
   const params = useParams();
   const router = useRouter();
-  const dispatch = useDispatch();
   const cid = params.cid as string;
   const aid = params.aid as string;
-
-  const { assignments } = useSelector(
-    (state: RootState) => state.assignmentsReducer
-  );
 
   const [assignment, setAssignment] = useState<Assignment>({
     _id: "",
@@ -44,49 +32,43 @@ export default function AssignmentEditor() {
     availableUntilDate: new Date().toISOString().split("T")[0],
   });
 
-  useEffect(() => {
-    if (aid && aid !== "new") {
-      const existingAssignment = assignments.find(
-        (a: Assignment) => a._id === aid
-      );
-      if (existingAssignment) {
-        setAssignment(existingAssignment);
-      }
+  const fetchAssignment = useCallback(async () => {
+    if (aid === "new") return;
+    const assignments = await coursesClient.findAssignmentsForCourse(cid);
+    const foundAssignment = assignments.find((a: Assignment) => a._id === aid);
+    if (foundAssignment) {
+      setAssignment(foundAssignment);
     }
-  }, [aid, assignments]);
+  }, [aid, cid]);
 
-  const handleSave = () => {
+  const saveAssignment = async () => {
     if (aid === "new") {
-      dispatch(addAssignment(assignment));
+      await coursesClient.createAssignmentForCourse(cid, assignment);
     } else {
-      dispatch(updateAssignment(assignment));
+      await coursesClient.updateAssignment(assignment);
     }
     router.push(`/Courses/${cid}/Assignments`);
   };
 
-  // Dropdown options data
+  useEffect(() => {
+    fetchAssignment();
+  }, [fetchAssignment]);
+
   const assignmentGroups = [
     { value: "ASSIGNMENTS", label: "ASSIGNMENTS" },
     { value: "QUIZZES", label: "QUIZZES" },
     { value: "EXAMS", label: "EXAMS" },
     { value: "PROJECT", label: "PROJECT" },
-    { value: "LABS", label: "LABS" },
   ];
 
   const displayGradeOptions = [
     { value: "PERCENTAGE", label: "Percentage" },
-    { value: "COMPLETE_INCOMPLETE", label: "Complete/Incomplete" },
     { value: "POINTS", label: "Points" },
-    { value: "LETTER_GRADE", label: "Letter Grade" },
-    { value: "GPA_SCALE", label: "GPA Scale" },
-    { value: "NOT_GRADED", label: "Not Graded" },
   ];
 
   const submissionTypes = [
     { value: "ONLINE", label: "Online" },
     { value: "ON_PAPER", label: "On Paper" },
-    { value: "NO_SUBMISSION", label: "No Submission" },
-    { value: "EXTERNAL_TOOL", label: "External Tool" },
   ];
 
   const onlineEntryOptions = [
@@ -99,7 +81,6 @@ export default function AssignmentEditor() {
 
   return (
     <div id="wd-assignments-editor" className="container-fluid p-4">
-      {/* Assignment Name */}
       <div className="mb-3">
         <label htmlFor="wd-name" className="form-label">
           Assignment Name
@@ -113,8 +94,6 @@ export default function AssignmentEditor() {
           }
         />
       </div>
-
-      {/* Description */}
       <div className="mb-3">
         <label htmlFor="wd-description" className="form-label">
           Description
@@ -129,8 +108,6 @@ export default function AssignmentEditor() {
           }
         />
       </div>
-
-      {/* Points */}
       <div className="row mb-3">
         <label htmlFor="wd-points" className="col-sm-2 col-form-label text-end">
           Points
@@ -147,8 +124,6 @@ export default function AssignmentEditor() {
           />
         </div>
       </div>
-
-      {/* Assignment Group */}
       <div className="row mb-3">
         <label htmlFor="wd-group" className="col-sm-2 col-form-label text-end">
           Assignment Group
@@ -163,8 +138,6 @@ export default function AssignmentEditor() {
           </select>
         </div>
       </div>
-
-      {/* Display Grade as */}
       <div className="row mb-3">
         <label
           htmlFor="wd-display-grade-as"
@@ -182,8 +155,6 @@ export default function AssignmentEditor() {
           </select>
         </div>
       </div>
-
-      {/* Submission Type */}
       <div className="row mb-3">
         <label
           htmlFor="wd-submission-type"
@@ -200,11 +171,9 @@ export default function AssignmentEditor() {
                 </option>
               ))}
             </select>
-
             <div className="mb-2">
               <strong>Online Entry Options</strong>
             </div>
-
             {onlineEntryOptions.map((option) => (
               <div key={option.id} className="form-check mb-2">
                 <input
@@ -221,8 +190,6 @@ export default function AssignmentEditor() {
           </div>
         </div>
       </div>
-
-      {/* Assign */}
       <div className="row mb-3">
         <label className="col-sm-2 col-form-label text-end">Assign</label>
         <div className="col-sm-10">
@@ -237,7 +204,6 @@ export default function AssignmentEditor() {
                 defaultValue="Everyone"
               />
             </div>
-
             <div className="mb-3">
               <label htmlFor="wd-due-date" className="form-label">
                 Due
@@ -252,7 +218,6 @@ export default function AssignmentEditor() {
                 }
               />
             </div>
-
             <div className="row">
               <div className="col-md-6 mb-3">
                 <label htmlFor="wd-available-from" className="form-label">
@@ -292,14 +257,12 @@ export default function AssignmentEditor() {
           </div>
         </div>
       </div>
-
-      {/* Buttons */}
       <hr />
       <div className="d-flex justify-content-end gap-2">
         <Link href={`/Courses/${cid}/Assignments`}>
           <button className="btn btn-secondary">Cancel</button>
         </Link>
-        <button className="btn btn-danger" onClick={handleSave}>
+        <button className="btn btn-danger" onClick={saveAssignment}>
           Save
         </button>
       </div>

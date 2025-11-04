@@ -1,129 +1,150 @@
 "use client";
-
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import "bootstrap-icons/font/bootstrap-icons.css";
 
 export default function KambazNavigation() {
-  // Data structure for navigation links
+  const pathname = usePathname();
+
   const links = [
-    {
-      id: "wd-neu-link",
-      label: "Northeastern",
-      href: "https://www.northeastern.edu/",
-      icon: "bi-building",
-      isExternal: true,
-      style: { color: "white" },
-    },
     {
       id: "wd-account-link",
       label: "Account",
       href: "/Account",
       icon: "bi-person-circle",
-      isExternal: false,
-      style: { color: "white" },
+      external: false,
     },
     {
       id: "wd-dashboard-link",
       label: "Dashboard",
       href: "/Dashboard",
       icon: "bi-speedometer2",
-      isExternal: false,
-      isActive: true,
-      style: {
-        backgroundColor: "white",
-        color: "red",
-        display: "inline-block",
-        padding: "5px",
-      },
+      external: false,
     },
     {
       id: "wd-course-link",
       label: "Courses",
       href: "/Dashboard",
       icon: "bi-book",
-      isExternal: false,
-      iconColor: "red",
-      style: { color: "white" },
+      external: false,
     },
     {
       id: "wd-calendar-link",
       label: "Calendar",
       href: "https://registrar.northeastern.edu/article/academic-calendar/",
       icon: "bi-calendar",
-      isExternal: true,
-      iconColor: "red",
-      style: { color: "white" },
+      external: true,
     },
     {
       id: "wd-inbox-link",
       label: "Inbox",
       href: "https://outlook.office.com/mail/",
       icon: "bi-envelope",
-      isExternal: true,
-      iconColor: "red",
-      style: { color: "white" },
+      external: true,
     },
     {
       id: "wd-labs-link",
       label: "Labs",
       href: "/Labs",
       icon: "bi-flask",
-      isExternal: false,
-      iconColor: "red",
-      style: { color: "white" },
+      external: false,
     },
   ];
+
+  const isLinkActive = (link: {
+    href: string;
+    label: string;
+    external: boolean;
+  }) => {
+    if (link.external) return false;
+    if (link.label === "Dashboard") {
+      return pathname === "/Dashboard";
+    }
+    if (link.label === "Courses") {
+      return pathname.startsWith("/Courses/");
+    }
+    return pathname.startsWith(link.href);
+  };
 
   return (
     <div
       id="wd-kambaz-navigation"
-      style={{ backgroundColor: "black", color: "white" }}
+      style={{
+        width: "120px",
+        backgroundColor: "black",
+        color: "white",
+        position: "fixed",
+        top: 0,
+        bottom: 0,
+        left: 0,
+        overflowY: "auto",
+        zIndex: 1000,
+      }}
     >
-      <div>
+      <div
+        style={{
+          textAlign: "center",
+          padding: "15px 10px",
+          borderBottom: "1px solid #333",
+          fontSize: "11px",
+        }}
+      >
         <div>
           <b>Nishit Agarwal</b>
         </div>
-        <br />
-        <div>
-          <Link href="https://github.com/N91489/kambaz-next-js"> Github </Link>
-        </div>
+        <a
+          href="https://github.com/N91489/kambaz-next-js"
+          target="_blank"
+          style={{ color: "#00d4ff", textDecoration: "none", fontSize: "10px" }}
+        >
+          GitHub
+        </a>
       </div>
 
-      <br />
+      {links.map((link) => {
+        const isActive = isLinkActive(link);
+        const LinkComponent = link.external ? "a" : Link;
+        const linkProps = link.external
+          ? { href: link.href, target: "_blank", rel: "noopener noreferrer" }
+          : { href: link.href };
 
-      {/* Data-driven navigation links */}
-      {links.map((link) => (
-        <div key={link.id}>
-          {link.isExternal ? (
-            <a href={link.href} id={link.id} style={link.style}>
-              <div style={{ textAlign: "center" }}>
-                <i
-                  className={`bi ${link.icon}`}
-                  style={{
-                    fontSize: "24px",
-                    color: link.iconColor || "inherit",
-                  }}
-                ></i>
-                <div>{link.label}</div>
+        return (
+          <LinkComponent
+            key={link.id}
+            {...linkProps}
+            id={link.id}
+            style={{ textDecoration: "none", display: "block" }}
+          >
+            <div
+              style={{
+                textAlign: "center",
+                padding: "15px 10px",
+                backgroundColor: isActive ? "white" : "black",
+                borderBottom: "1px solid #333",
+              }}
+            >
+              <i
+                className={`bi ${link.icon}`}
+                style={{
+                  fontSize: "24px",
+                  color: "red",
+                  display: "block",
+                  marginBottom: "5px",
+                }}
+              ></i>
+              <div
+                style={{
+                  fontSize: "11px",
+                  color: isActive ? "red" : "white",
+                  fontWeight: isActive ? "bold" : "normal",
+                }}
+              >
+                {link.label}
               </div>
-            </a>
-          ) : (
-            <Link href={link.href} id={link.id} style={link.style}>
-              <div style={{ textAlign: "center" }}>
-                <i
-                  className={`bi ${link.icon}`}
-                  style={{
-                    fontSize: "24px",
-                    color: link.iconColor || "inherit",
-                  }}
-                ></i>
-                <div>{link.label}</div>
-              </div>
-            </Link>
-          )}
-          <br />
-        </div>
-      ))}
+            </div>
+          </LinkComponent>
+        );
+      })}
     </div>
   );
 }

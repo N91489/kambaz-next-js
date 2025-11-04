@@ -1,10 +1,10 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { setCurrentUser } from "../reducer";
-import { useDispatch } from "react-redux";
 import { useState } from "react";
-import { users } from "../../Database";
+import { useDispatch } from "react-redux";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { setCurrentUser } from "../reducer";
+import * as client from "../client";
 
 interface Credentials {
   username: string;
@@ -19,34 +19,27 @@ export default function Signin() {
     password: "",
   });
 
-  const handleSignin = () => {
-    console.log("Attempting signin with:", credentials);
-    console.log("Available users:", users);
-
-    const user = users.find(
-      (u) =>
-        u.username === credentials.username &&
-        u.password === credentials.password
-    );
-
-    console.log("Found user:", user);
-
-    if (!user) {
+  const signin = async () => {
+    try {
+      const user = await client.signin(credentials);
+      if (!user) return;
+      dispatch(setCurrentUser(user));
+      router.push("/Dashboard");
+    } catch (error) {
+      console.error(error);
       alert("Invalid credentials. Try: iron_man / stark123");
-      return;
     }
-    dispatch(setCurrentUser(user));
-    router.push("/Dashboard");
   };
 
   return (
     <div id="wd-signin-screen" style={{ maxWidth: "400px" }}>
       <h3>Sign in</h3>
       <p style={{ fontSize: "12px", color: "#666" }}>
-        Try: iron_man / stark123 (Student) or hulk / banner123 (Faculty)
+        Try: iron_man / stark123 (Student) or capt_america / rogers123 (Faculty)
       </p>
       <div style={{ marginBottom: "15px" }}>
         <input
+          id="wd-username"
           placeholder="username"
           value={credentials.username}
           onChange={(e) =>
@@ -63,6 +56,7 @@ export default function Signin() {
       </div>
       <div style={{ marginBottom: "15px" }}>
         <input
+          id="wd-password"
           placeholder="password"
           type="password"
           value={credentials.password}
@@ -80,7 +74,7 @@ export default function Signin() {
       </div>
       <button
         id="wd-signin-btn"
-        onClick={handleSignin}
+        onClick={signin}
         style={{
           width: "100%",
           padding: "10px",

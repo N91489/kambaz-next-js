@@ -1,16 +1,20 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useSelector, useDispatch } from "react-redux";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { useDispatch, useSelector } from "react-redux";
-import { addNewCourse, deleteCourse, updateCourse } from "../Courses/reducer";
-import { enrollCourse, unenrollCourse } from "../Enrollments/reducer";
-import { Course } from "../Database/types";
+import { setCourses } from "../Courses/reducer";
+import * as coursesClient from "../Courses/client";
 
-interface Enrollment {
+interface Course {
   _id: string;
-  user: string;
-  course: string;
+  name: string;
+  number: string;
+  startDate: string;
+  endDate: string;
+  description: string;
+  enrolled?: boolean;
 }
 
 interface User {
@@ -22,10 +26,6 @@ interface User {
   email: string;
   dob: string;
   role: string;
-  loginId: string;
-  section: string;
-  lastActivity: string;
-  totalActivity: string;
 }
 
 interface RootState {
@@ -35,9 +35,6 @@ interface RootState {
   accountReducer: {
     currentUser: User | null;
   };
-  enrollmentsReducer: {
-    enrollments: Enrollment[];
-  };
 }
 
 export default function Dashboard() {
@@ -45,12 +42,10 @@ export default function Dashboard() {
   const { currentUser } = useSelector(
     (state: RootState) => state.accountReducer
   );
-  const { enrollments } = useSelector(
-    (state: RootState) => state.enrollmentsReducer
-  );
   const dispatch = useDispatch();
+  const router = useRouter();
 
-  const [course, setCourse] = useState<Partial<Course>>({
+  const [course, setCourse] = useState({
     _id: "0",
     name: "New Course",
     number: "New Number",
@@ -59,44 +54,135 @@ export default function Dashboard() {
     description: "New Description",
   });
 
-  const [showAllCourses, setShowAllCourses] = useState(false);
+  const [enrolling, setEnrolling] = useState(false);
 
-  const isEnrolled = (courseId: string) => {
-    if (!currentUser) return false;
-    return enrollments.some(
-      (e: Enrollment) => e.user === currentUser._id && e.course === courseId
-    );
-  };
+  const fetchCourses = useCallback(async () => {
+    try {
+      const courses = await coursesClient.findMyCourses();
+      dispatch(setCourses(courses));
+    } catch (error) {
+      console.error(error);
+    }
+  }, [dispatch]);
 
-  const handleEnrollment = (courseId: string) => {
-    if (!currentUser) return;
+  const fetchAllCourses = useCallback(async () => {
+    try {
+      const allCourses = await coursesClient.fetchAllCourses();
+      const enrolledCourses = await coursesClient.findMyCourses();
+      const coursesWithEnrollment = allCourses.map((course: Course) => ({
+        ...course,
+        enrolled: enrolledCourses.some((c: Course) => c._id === course._id),
+      }));
+      dispatch(setCourses(coursesWithEnrollment));
+    } catch (error) {
+      console.error(error);
+    }
+  }, [dispatch]);
 
-    if (isEnrolled(courseId)) {
-      dispatch(unenrollCourse({ userId: currentUser._id, courseId }));
-    } else {
-      dispatch(enrollCourse({ userId: currentUser._id, courseId }));
+  const onAddNewCourse = async () => {
+    try {
+      const newCourse = await coursesClient.createCourse(course);
+      dispatch(setCourses([...courses, newCourse]));
+    } catch (error) {
+      console.error(error);
     }
   };
 
-  const displayedCourses = showAllCourses
-    ? courses
-    : courses.filter((c) => isEnrolled(c._id));
+  const onDeleteCourse = async (courseId: string) => {
+    try {
+      await coursesClient.deleteCourse(courseId);
+      dispatch(setCourses(courses.filter((c: Course) => c._id !== courseId)));
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const onUpdateCourse = async () => {
+    try {
+      await coursesClient.updateCourse(course);
+      dispatch(
+        setCourses(
+          courses.map((c: Course) => {
+            if (c._id === course._id) {
+              return course as Course;
+            }
+            return c;
+          })
+        )
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const updateEnrollment = async (courseId: string, enrolled: boolean) => {
+    if (!currentUser) return;
+    try {
+      if (enrolled) {
+        await coursesClient.enrollInCourse(currentUser._id, courseId);
+      } else {
+        await coursesClient.unenrollFromCourse(currentUser._id, courseId);
+      }
+      dispatch(
+        setCourses(
+          courses.map((c: Course) => {
+            if (c._id === courseId) {
+              return { ...c, enrolled };
+            }
+            return c;
+          })
+        )
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  useEffect(() => {
+    if (!currentUser) {
+      router.push("/Account/Signin");
+      return;
+    }
+    if (enrolling) {
+      fetchAllCourses();
+    } else {
+      fetchCourses();
+    }
+  }, [currentUser, enrolling, fetchCourses, fetchAllCourses, router]);
 
   return (
     <div id="wd-dashboard" style={{ padding: "20px" }}>
-      <h1 id="wd-dashboard-title">Dashboard</h1>
+      <h1 id="wd-dashboard-title">
+        Dashboard
+        {currentUser && (
+          <button
+            onClick={() => setEnrolling(!enrolling)}
+            style={{
+              float: "right",
+              padding: "8px 16px",
+              backgroundColor: "#007bff",
+              color: "white",
+              border: "none",
+              borderRadius: "4px",
+              cursor: "pointer",
+            }}
+          >
+            {enrolling ? "My Courses" : "All Courses"}
+          </button>
+        )}
+      </h1>
       <hr />
 
-      {/* Course Management Form - Only for Faculty */}
-      {currentUser?.role === "FACULTY" && (
+      {currentUser && currentUser.role === "FACULTY" && (
         <>
           <div style={{ marginBottom: "30px" }}>
-            <h5>New Course</h5>
-            <div style={{ display: "flex", gap: "10px", marginBottom: "15px" }}>
+            <h5>
+              New Course
               <button
-                onClick={() => dispatch(addNewCourse(course as Course))}
+                onClick={onAddNewCourse}
                 id="wd-add-new-course-click"
                 style={{
+                  float: "right",
                   padding: "8px 16px",
                   backgroundColor: "#dc3545",
                   color: "white",
@@ -108,9 +194,11 @@ export default function Dashboard() {
                 Add
               </button>
               <button
-                onClick={() => dispatch(updateCourse(course as Course))}
+                onClick={onUpdateCourse}
                 id="wd-update-course-click"
                 style={{
+                  float: "right",
+                  marginRight: "10px",
                   padding: "8px 16px",
                   backgroundColor: "#ffc107",
                   color: "white",
@@ -121,10 +209,11 @@ export default function Dashboard() {
               >
                 Update
               </button>
-            </div>
-
+            </h5>
+            <br />
+            <br />
             <input
-              value={course.name || ""}
+              value={course.name}
               onChange={(e) => setCourse({ ...course, name: e.target.value })}
               placeholder="Course Name"
               style={{
@@ -135,48 +224,8 @@ export default function Dashboard() {
                 borderRadius: "4px",
               }}
             />
-            <input
-              value={course.number || ""}
-              onChange={(e) => setCourse({ ...course, number: e.target.value })}
-              placeholder="Course Number"
-              style={{
-                width: "100%",
-                padding: "8px",
-                marginBottom: "10px",
-                border: "1px solid #ccc",
-                borderRadius: "4px",
-              }}
-            />
-            <input
-              value={course.startDate || ""}
-              onChange={(e) =>
-                setCourse({ ...course, startDate: e.target.value })
-              }
-              type="date"
-              style={{
-                width: "100%",
-                padding: "8px",
-                marginBottom: "10px",
-                border: "1px solid #ccc",
-                borderRadius: "4px",
-              }}
-            />
-            <input
-              value={course.endDate || ""}
-              onChange={(e) =>
-                setCourse({ ...course, endDate: e.target.value })
-              }
-              type="date"
-              style={{
-                width: "100%",
-                padding: "8px",
-                marginBottom: "10px",
-                border: "1px solid #ccc",
-                borderRadius: "4px",
-              }}
-            />
             <textarea
-              value={course.description || ""}
+              value={course.description}
               onChange={(e) =>
                 setCourse({ ...course, description: e.target.value })
               }
@@ -195,34 +244,7 @@ export default function Dashboard() {
         </>
       )}
 
-      {/* Header with Enrollment Toggle */}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "10px",
-        }}
-      >
-        <h2 id="wd-dashboard-published">
-          Published Courses ({displayedCourses.length})
-        </h2>
-        {currentUser && (
-          <button
-            onClick={() => setShowAllCourses(!showAllCourses)}
-            style={{
-              padding: "8px 16px",
-              backgroundColor: "#007bff",
-              color: "white",
-              border: "none",
-              borderRadius: "4px",
-              cursor: "pointer",
-            }}
-          >
-            {showAllCourses ? "Show Enrolled Courses" : "Show All Courses"}
-          </button>
-        )}
-      </div>
+      <h2 id="wd-dashboard-published">Published Courses ({courses.length})</h2>
       <hr />
 
       <div
@@ -233,22 +255,22 @@ export default function Dashboard() {
           gap: "20px",
         }}
       >
-        {displayedCourses.map((c) => (
+        {courses.map((c: Course) => (
           <div
             key={c._id}
             className="wd-dashboard-course"
             style={{ width: "100%" }}
           >
-            <Link
-              href={`/Courses/${c._id}/Home`}
-              className="wd-dashboard-course-link"
+            <div
+              style={{
+                border: "1px solid #ddd",
+                borderRadius: "8px",
+                overflow: "hidden",
+              }}
             >
-              <div
-                style={{
-                  border: "1px solid #ddd",
-                  borderRadius: "8px",
-                  overflow: "hidden",
-                }}
+              <Link
+                href={`/Courses/${c._id}/Home`}
+                className="wd-dashboard-course-link"
               >
                 <Image
                   src="/images/reactjs.jpg"
@@ -257,88 +279,85 @@ export default function Dashboard() {
                   height={150}
                   style={{ width: "100%", height: "auto" }}
                 />
-                <div style={{ padding: "15px", backgroundColor: "#f5f5f5" }}>
-                  <h5>{c.name}</h5>
-                  <p className="wd-dashboard-course-title">{c.description}</p>
+              </Link>
 
-                  <button style={{ padding: "8px 16px", cursor: "pointer" }}>
-                    Go
-                  </button>
-
-                  {/* Faculty Controls */}
-                  {currentUser?.role === "FACULTY" && (
-                    <>
-                      <button
-                        onClick={(event) => {
-                          event.preventDefault();
-                          if (
-                            window.confirm(
-                              `Are you sure you want to delete ${c.name}?`
-                            )
-                          ) {
-                            dispatch(deleteCourse(c._id));
-                          }
-                        }}
-                        id="wd-delete-course-click"
-                        style={{
-                          float: "right",
-                          marginLeft: "5px",
-                          padding: "8px 16px",
-                          backgroundColor: "#dc3545",
-                          color: "white",
-                          border: "none",
-                          borderRadius: "4px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Delete
-                      </button>
-                      <button
-                        onClick={(event) => {
-                          event.preventDefault();
-                          setCourse(c);
-                        }}
-                        id="wd-edit-course-click"
-                        style={{
-                          float: "right",
-                          padding: "8px 16px",
-                          backgroundColor: "#ffc107",
-                          color: "white",
-                          border: "none",
-                          borderRadius: "4px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        Edit
-                      </button>
-                    </>
-                  )}
-
-                  {/* Student Enrollment Controls */}
-                  {currentUser?.role === "STUDENT" && showAllCourses && (
+              <div style={{ padding: "15px", backgroundColor: "#f5f5f5" }}>
+                <h5>
+                  {enrolling && (
                     <button
                       onClick={(event) => {
                         event.preventDefault();
-                        handleEnrollment(c._id);
+                        event.stopPropagation();
+                        updateEnrollment(c._id, !c.enrolled);
                       }}
                       style={{
                         float: "right",
-                        padding: "8px 16px",
-                        backgroundColor: isEnrolled(c._id)
-                          ? "#dc3545"
-                          : "#28a745",
+                        padding: "6px 12px",
+                        backgroundColor: c.enrolled ? "#dc3545" : "#28a745",
                         color: "white",
                         border: "none",
                         borderRadius: "4px",
                         cursor: "pointer",
                       }}
                     >
-                      {isEnrolled(c._id) ? "Unenroll" : "Enroll"}
+                      {c.enrolled ? "Unenroll" : "Enroll"}
                     </button>
                   )}
-                </div>
+                  {c.name}
+                </h5>
+                <p className="wd-dashboard-course-title">{c.description}</p>
+
+                <Link href={`/Courses/${c._id}/Home`}>
+                  <button style={{ padding: "8px 16px", cursor: "pointer" }}>
+                    Go
+                  </button>
+                </Link>
+
+                {currentUser && currentUser.role === "FACULTY" && (
+                  <>
+                    <button
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onDeleteCourse(c._id);
+                      }}
+                      id="wd-delete-course-click"
+                      style={{
+                        float: "right",
+                        marginLeft: "5px",
+                        padding: "8px 16px",
+                        backgroundColor: "#dc3545",
+                        color: "white",
+                        border: "none",
+                        borderRadius: "4px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Delete
+                    </button>
+                    <button
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setCourse(c);
+                      }}
+                      id="wd-edit-course-click"
+                      style={{
+                        float: "right",
+                        padding: "8px 16px",
+                        backgroundColor: "#ffc107",
+                        color: "white",
+                        border: "none",
+                        borderRadius: "4px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Edit
+                    </button>
+                  </>
+                )}
               </div>
-            </Link>
+            </div>
           </div>
         ))}
       </div>
