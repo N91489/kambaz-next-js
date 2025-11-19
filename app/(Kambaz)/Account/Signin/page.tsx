@@ -21,12 +21,17 @@ export default function Signin() {
 
   const signin = async () => {
     try {
+      console.log("🔍 Attempting signin with:", credentials);
+      console.log("🌐 API URL:", process.env.NEXT_PUBLIC_HTTP_SERVER);
+
       const user = await client.signin(credentials);
+      console.log("✅ Signin successful:", user);
+
       if (!user) return;
       dispatch(setCurrentUser(user));
       router.push("/Dashboard");
     } catch (error) {
-      console.error(error);
+      console.error("❌ Signin failed:", error);
       alert("Invalid credentials. Try: iron_man / stark123");
     }
   };

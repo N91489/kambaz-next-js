@@ -6,31 +6,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { setCourses } from "../Courses/reducer";
 import * as coursesClient from "../Courses/client";
+import { Course, User } from "../types";
 
-interface Course {
-  _id: string;
-  name: string;
-  number: string;
-  startDate: string;
-  endDate: string;
-  description: string;
+interface CourseWithEnrollment extends Course {
   enrolled?: boolean;
-}
-
-interface User {
-  _id: string;
-  username: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  dob: string;
-  role: string;
 }
 
 interface RootState {
   coursesReducer: {
-    courses: Course[];
+    courses: CourseWithEnrollment[];
   };
   accountReducer: {
     currentUser: User | null;
@@ -45,30 +29,35 @@ export default function Dashboard() {
   const dispatch = useDispatch();
   const router = useRouter();
 
-  const [course, setCourse] = useState({
+  const [course, setCourse] = useState<Partial<Course>>({
     _id: "0",
     name: "New Course",
     number: "New Number",
     startDate: "2023-09-10",
     endDate: "2023-12-15",
     description: "New Description",
+    credits: 3,
   });
 
   const [enrolling, setEnrolling] = useState(false);
 
   const fetchCourses = useCallback(async () => {
+    if (!currentUser) return;
     try {
-      const courses = await coursesClient.findMyCourses();
+      const courses = await coursesClient.fetchCoursesForUser(currentUser._id);
       dispatch(setCourses(courses));
     } catch (error) {
       console.error(error);
     }
-  }, [dispatch]);
+  }, [dispatch, currentUser]);
 
   const fetchAllCourses = useCallback(async () => {
+    if (!currentUser) return;
     try {
       const allCourses = await coursesClient.fetchAllCourses();
-      const enrolledCourses = await coursesClient.findMyCourses();
+      const enrolledCourses = await coursesClient.fetchCoursesForUser(
+        currentUser._id
+      );
       const coursesWithEnrollment = allCourses.map((course: Course) => ({
         ...course,
         enrolled: enrolledCourses.some((c: Course) => c._id === course._id),
@@ -77,7 +66,7 @@ export default function Dashboard() {
     } catch (error) {
       console.error(error);
     }
-  }, [dispatch]);
+  }, [dispatch, currentUser]);
 
   const onAddNewCourse = async () => {
     try {
@@ -91,20 +80,25 @@ export default function Dashboard() {
   const onDeleteCourse = async (courseId: string) => {
     try {
       await coursesClient.deleteCourse(courseId);
-      dispatch(setCourses(courses.filter((c: Course) => c._id !== courseId)));
+      dispatch(
+        setCourses(
+          courses.filter((c: CourseWithEnrollment) => c._id !== courseId)
+        )
+      );
     } catch (error) {
       console.error(error);
     }
   };
 
   const onUpdateCourse = async () => {
+    if (!course._id) return;
     try {
-      await coursesClient.updateCourse(course);
+      await coursesClient.updateCourse(course._id, course);
       dispatch(
         setCourses(
-          courses.map((c: Course) => {
+          courses.map((c: CourseWithEnrollment) => {
             if (c._id === course._id) {
-              return course as Course;
+              return { ...c, ...course } as CourseWithEnrollment;
             }
             return c;
           })
@@ -119,13 +113,13 @@ export default function Dashboard() {
     if (!currentUser) return;
     try {
       if (enrolled) {
-        await coursesClient.enrollInCourse(currentUser._id, courseId);
+        await coursesClient.enrollIntoCourse(currentUser._id, courseId);
       } else {
         await coursesClient.unenrollFromCourse(currentUser._id, courseId);
       }
       dispatch(
         setCourses(
-          courses.map((c: Course) => {
+          courses.map((c: CourseWithEnrollment) => {
             if (c._id === courseId) {
               return { ...c, enrolled };
             }
@@ -213,7 +207,7 @@ export default function Dashboard() {
             <br />
             <br />
             <input
-              value={course.name}
+              value={course.name || ""}
               onChange={(e) => setCourse({ ...course, name: e.target.value })}
               placeholder="Course Name"
               style={{
@@ -225,7 +219,7 @@ export default function Dashboard() {
               }}
             />
             <textarea
-              value={course.description}
+              value={course.description || ""}
               onChange={(e) =>
                 setCourse({ ...course, description: e.target.value })
               }
@@ -255,7 +249,7 @@ export default function Dashboard() {
           gap: "20px",
         }}
       >
-        {courses.map((c: Course) => (
+        {courses.map((c: CourseWithEnrollment) => (
           <div
             key={c._id}
             className="wd-dashboard-course"

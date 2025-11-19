@@ -6,21 +6,7 @@ import { setModules, updateModule, editModule } from "./reducer";
 import ModulesControls from "./ModulesControls";
 import ModuleControlButtons from "./ModuleControlButtons";
 import * as coursesClient from "../../client";
-
-interface Lesson {
-  _id: string;
-  name: string;
-  description: string;
-  module: string;
-}
-
-interface Module {
-  _id: string;
-  name: string;
-  course: string;
-  lessons?: Lesson[];
-  editing?: boolean;
-}
+import { Module, Lesson } from "../../../types";
 
 interface RootState {
   modulesReducer: {
@@ -35,6 +21,7 @@ export default function Modules() {
   const dispatch = useDispatch();
 
   const fetchModules = useCallback(async () => {
+    if (!cid) return;
     const fetchedModules = await coursesClient.findModulesForCourse(
       cid as string
     );
@@ -44,7 +31,7 @@ export default function Modules() {
   const onCreateModuleForCourse = async () => {
     if (!cid) return;
     const newModule = { name: moduleName, course: cid as string };
-    const createdModule = await coursesClient.createModuleForCourse(
+    const createdModule = await coursesClient.createModule(
       cid as string,
       newModule
     );
@@ -53,12 +40,14 @@ export default function Modules() {
   };
 
   const onRemoveModule = async (moduleId: string) => {
-    await coursesClient.deleteModule(moduleId);
+    if (!cid) return;
+    await coursesClient.deleteModule(cid as string, moduleId);
     dispatch(setModules(modules.filter((m: Module) => m._id !== moduleId)));
   };
 
   const onUpdateModule = async (updatedModule: Module) => {
-    await coursesClient.updateModule(updatedModule);
+    if (!cid) return;
+    await coursesClient.updateModule(cid as string, updatedModule);
     const newModules = modules.map((m: Module) =>
       m._id === updatedModule._id ? updatedModule : m
     );
