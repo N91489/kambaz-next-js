@@ -8,9 +8,14 @@ import ModuleControlButtons from "./ModuleControlButtons";
 import * as coursesClient from "../../client";
 import { Module, Lesson } from "../../../types";
 
+// Extend Module type to include editing state
+interface ModuleWithEditing extends Module {
+  editing?: boolean;
+}
+
 interface RootState {
   modulesReducer: {
-    modules: Module[];
+    modules: ModuleWithEditing[];
   };
 }
 
@@ -42,13 +47,15 @@ export default function Modules() {
   const onRemoveModule = async (moduleId: string) => {
     if (!cid) return;
     await coursesClient.deleteModule(cid as string, moduleId);
-    dispatch(setModules(modules.filter((m: Module) => m._id !== moduleId)));
+    dispatch(
+      setModules(modules.filter((m: ModuleWithEditing) => m._id !== moduleId))
+    );
   };
 
-  const onUpdateModule = async (updatedModule: Module) => {
+  const onUpdateModule = async (updatedModule: ModuleWithEditing) => {
     if (!cid) return;
     await coursesClient.updateModule(cid as string, updatedModule);
-    const newModules = modules.map((m: Module) =>
+    const newModules = modules.map((m: ModuleWithEditing) =>
       m._id === updatedModule._id ? updatedModule : m
     );
     dispatch(setModules(newModules));
@@ -68,8 +75,8 @@ export default function Modules() {
 
       <ul id="wd-modules" style={{ listStyle: "none", padding: 0 }}>
         {modules
-          .filter((m: Module) => m.course === cid)
-          .map((moduleItem: Module) => (
+          .filter((m: ModuleWithEditing) => m.course === cid)
+          .map((moduleItem: ModuleWithEditing) => (
             <li
               key={moduleItem._id}
               className="wd-module"

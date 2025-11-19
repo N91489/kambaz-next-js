@@ -1,20 +1,10 @@
 "use client";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { useRouter } from "next/navigation";
 import { setCurrentUser } from "../reducer";
 import * as client from "../client";
-
-interface User {
-  _id: string;
-  username: string;
-  password: string;
-  firstName: string;
-  lastName: string;
-  email: string;
-  dob: string;
-  role: string;
-}
+import { User } from "../../types";
 
 interface RootState {
   accountReducer: {
@@ -30,7 +20,7 @@ export default function Profile() {
   );
   const [profile, setProfile] = useState<User | null>(null);
 
-  const fetchProfile = useCallback(() => {
+  useEffect(() => {
     if (!currentUser) {
       router.push("/Account/Signin");
       return;
@@ -38,151 +28,99 @@ export default function Profile() {
     setProfile(currentUser);
   }, [currentUser, router]);
 
-  const signout = async () => {
-    await client.signout();
-    dispatch(setCurrentUser(null));
-    router.push("/Account/Signin");
-  };
-
   const updateProfile = async () => {
     if (!profile) return;
     const updatedProfile = await client.updateUser(profile);
     dispatch(setCurrentUser(updatedProfile));
   };
 
-  useEffect(() => {
-    fetchProfile();
-  }, [fetchProfile]);
-
-  if (!profile) {
-    return null;
-  }
+  if (!profile) return null;
 
   return (
-    <div id="wd-profile-screen" style={{ maxWidth: "400px" }}>
+    <div id="wd-profile-screen" style={{ maxWidth: "500px" }}>
       <h3>Profile</h3>
-      <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", marginBottom: "5px" }}>
+      <div className="mb-3">
+        <label htmlFor="wd-username" className="form-label">
           Username
         </label>
         <input
           id="wd-username"
+          className="form-control mb-2"
           value={profile.username}
           onChange={(e) => setProfile({ ...profile, username: e.target.value })}
-          placeholder="username"
-          className="wd-username form-control"
-          style={{
-            width: "100%",
-            padding: "10px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-          }}
         />
       </div>
-      <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", marginBottom: "5px" }}>
+      <div className="mb-3">
+        <label htmlFor="wd-password" className="form-label">
           Password
         </label>
         <input
           id="wd-password"
+          className="form-control mb-2"
+          type="password"
           value={profile.password}
           onChange={(e) => setProfile({ ...profile, password: e.target.value })}
-          placeholder="password"
-          type="password"
-          className="wd-password form-control"
-          style={{
-            width: "100%",
-            padding: "10px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-          }}
         />
       </div>
-      <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", marginBottom: "5px" }}>
+      <div className="mb-3">
+        <label htmlFor="wd-firstname" className="form-label">
           First Name
         </label>
         <input
           id="wd-firstname"
+          className="form-control mb-2"
           value={profile.firstName}
           onChange={(e) =>
             setProfile({ ...profile, firstName: e.target.value })
           }
-          placeholder="First Name"
-          className="form-control"
-          style={{
-            width: "100%",
-            padding: "10px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-          }}
         />
       </div>
-      <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", marginBottom: "5px" }}>
+      <div className="mb-3">
+        <label htmlFor="wd-lastname" className="form-label">
           Last Name
         </label>
         <input
           id="wd-lastname"
+          className="form-control mb-2"
           value={profile.lastName}
           onChange={(e) => setProfile({ ...profile, lastName: e.target.value })}
-          placeholder="Last Name"
-          className="form-control"
-          style={{
-            width: "100%",
-            padding: "10px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-          }}
         />
       </div>
-      <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", marginBottom: "5px" }}>
+      <div className="mb-3">
+        <label htmlFor="wd-dob" className="form-label">
           Date of Birth
         </label>
         <input
           id="wd-dob"
-          value={profile.dob}
-          onChange={(e) => setProfile({ ...profile, dob: e.target.value })}
+          className="form-control mb-2"
           type="date"
-          className="form-control"
-          style={{
-            width: "100%",
-            padding: "10px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-          }}
+          value={profile.dob || ""}
+          onChange={(e) => setProfile({ ...profile, dob: e.target.value })}
         />
       </div>
-      <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", marginBottom: "5px" }}>Email</label>
+      <div className="mb-3">
+        <label htmlFor="wd-email" className="form-label">
+          Email
+        </label>
         <input
           id="wd-email"
+          className="form-control mb-2"
+          type="email"
           value={profile.email}
           onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-          type="email"
-          className="form-control"
-          style={{
-            width: "100%",
-            padding: "10px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-          }}
         />
       </div>
-      <div style={{ marginBottom: "15px" }}>
-        <label style={{ display: "block", marginBottom: "5px" }}>Role</label>
+      <div className="mb-3">
+        <label htmlFor="wd-role" className="form-label">
+          Role
+        </label>
         <select
           id="wd-role"
+          className="form-select mb-2"
           value={profile.role}
-          onChange={(e) => setProfile({ ...profile, role: e.target.value })}
-          className="form-select"
-          style={{
-            width: "100%",
-            padding: "10px",
-            border: "1px solid #ccc",
-            borderRadius: "4px",
-          }}
+          onChange={(e) =>
+            setProfile({ ...profile, role: e.target.value as User["role"] })
+          }
         >
           <option value="USER">User</option>
           <option value="ADMIN">Admin</option>
@@ -190,33 +128,12 @@ export default function Profile() {
           <option value="STUDENT">Student</option>
         </select>
       </div>
-      <button
-        onClick={updateProfile}
-        style={{
-          width: "100%",
-          padding: "10px",
-          backgroundColor: "#007bff",
-          color: "white",
-          border: "none",
-          borderRadius: "4px",
-          cursor: "pointer",
-          marginBottom: "10px",
-        }}
-      >
+      <button onClick={updateProfile} className="btn btn-primary w-100 mb-2">
         Update
       </button>
       <button
-        id="wd-signout-btn"
-        onClick={signout}
-        style={{
-          width: "100%",
-          padding: "10px",
-          backgroundColor: "#dc3545",
-          color: "white",
-          border: "none",
-          borderRadius: "4px",
-          cursor: "pointer",
-        }}
+        onClick={() => router.push("/Account/Signin")}
+        className="btn btn-danger w-100"
       >
         Sign out
       </button>

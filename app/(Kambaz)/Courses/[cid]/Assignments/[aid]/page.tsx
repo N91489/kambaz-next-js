@@ -3,17 +3,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
 import * as coursesClient from "../../../client";
-
-interface Assignment {
-  _id: string;
-  title: string;
-  course: string;
-  description: string;
-  points: number;
-  dueDate: string;
-  availableFromDate: string;
-  availableUntilDate: string;
-}
+import { Assignment } from "../../../../types";
 
 export default function AssignmentEditor() {
   const params = useParams();
@@ -21,14 +11,14 @@ export default function AssignmentEditor() {
   const cid = params.cid as string;
   const aid = params.aid as string;
 
-  const [assignment, setAssignment] = useState<Assignment>({
+  const [assignment, setAssignment] = useState<Partial<Assignment>>({
     _id: "",
     title: "New Assignment",
     course: cid,
     description: "New Assignment Description",
     points: 100,
     dueDate: new Date().toISOString().split("T")[0],
-    availableFromDate: new Date().toISOString().split("T")[0],
+    availableDate: new Date().toISOString().split("T")[0],
     availableUntilDate: new Date().toISOString().split("T")[0],
   });
 
@@ -43,9 +33,9 @@ export default function AssignmentEditor() {
 
   const saveAssignment = async () => {
     if (aid === "new") {
-      await coursesClient.createAssignmentForCourse(cid, assignment);
+      await coursesClient.createAssignment(cid, assignment);
     } else {
-      await coursesClient.updateAssignment(assignment);
+      await coursesClient.updateAssignment(assignment as Assignment);
     }
     router.push(`/Courses/${cid}/Assignments`);
   };
@@ -88,7 +78,7 @@ export default function AssignmentEditor() {
         <input
           id="wd-name"
           className="form-control"
-          value={assignment.title}
+          value={assignment.title || ""}
           onChange={(e) =>
             setAssignment({ ...assignment, title: e.target.value })
           }
@@ -102,7 +92,7 @@ export default function AssignmentEditor() {
           id="wd-description"
           className="form-control"
           rows={10}
-          value={assignment.description}
+          value={assignment.description || ""}
           onChange={(e) =>
             setAssignment({ ...assignment, description: e.target.value })
           }
@@ -117,7 +107,7 @@ export default function AssignmentEditor() {
             id="wd-points"
             className="form-control"
             type="number"
-            value={assignment.points}
+            value={assignment.points || 0}
             onChange={(e) =>
               setAssignment({ ...assignment, points: parseInt(e.target.value) })
             }
@@ -212,7 +202,7 @@ export default function AssignmentEditor() {
                 type="date"
                 id="wd-due-date"
                 className="form-control"
-                value={assignment.dueDate}
+                value={assignment.dueDate || ""}
                 onChange={(e) =>
                   setAssignment({ ...assignment, dueDate: e.target.value })
                 }
@@ -227,11 +217,11 @@ export default function AssignmentEditor() {
                   type="date"
                   id="wd-available-from"
                   className="form-control"
-                  value={assignment.availableFromDate}
+                  value={assignment.availableDate || ""}
                   onChange={(e) =>
                     setAssignment({
                       ...assignment,
-                      availableFromDate: e.target.value,
+                      availableDate: e.target.value,
                     })
                   }
                 />
@@ -244,7 +234,7 @@ export default function AssignmentEditor() {
                   type="date"
                   id="wd-available-until"
                   className="form-control"
-                  value={assignment.availableUntilDate}
+                  value={assignment.availableUntilDate || ""}
                   onChange={(e) =>
                     setAssignment({
                       ...assignment,
